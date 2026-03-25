@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "117076841721",
+    "project_id": "student-local-db",
+    "storage_bucket": "student-local-db.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:117076841721:android:bd7c724a33f51ba9ca3e28",
+        "android_client_info": {
+          "package_name": "com.ntc.studentlocaldb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBultnKcyJ3dbr0z-eKUFqfd2iXWzsbDSg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
