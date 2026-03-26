@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import '../database/database_helper.dart';
 import '../models/task.dart';
+import '../services/api_service.dart';
 import 'login_screen.dart';
 
 class StudentScreen extends StatefulWidget {
@@ -14,12 +15,14 @@ class StudentScreen extends StatefulWidget {
 
 class _StudentScreenState extends State<StudentScreen> {
   final DatabaseHelper _dbHelper = DatabaseHelper();
+  final ApiService _apiService = ApiService();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _taskController = TextEditingController();
   final TextEditingController _dateController = TextEditingController();
 
   List<Task> _tasks = [];
   Task? _selectedTask;
+  String _motivationalQuote = "Loading quote...";
 
   void _clearSelection() {
     setState(() {
@@ -33,6 +36,7 @@ class _StudentScreenState extends State<StudentScreen> {
   void initState() {
     super.initState();
     _loadTasks();
+    _fetchQuote();
   }
 
   Future<void> _loadTasks() async {
@@ -40,6 +44,15 @@ class _StudentScreenState extends State<StudentScreen> {
     setState(() {
       _tasks = tasks;
     });
+  }
+
+  Future<void> _fetchQuote() async {
+    String quote = await _apiService.getRandomQuote();
+    if (mounted) {
+      setState(() {
+        _motivationalQuote = quote;
+      });
+    }
   }
 
   Future<void> _selectDate(BuildContext context) async {
@@ -58,16 +71,12 @@ class _StudentScreenState extends State<StudentScreen> {
 
   Future<void> _insertTask() async {
     if (!_formKey.currentState!.validate()) return;
-
     FocusScope.of(context).unfocus();
-
     final title = _taskController.text.trim();
     final deadline = _dateController.text.trim();
-
     try {
       final task = Task(title: title, deadline: deadline.isEmpty ? null : deadline);
       await _dbHelper.insertTask(task);
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('✓ Task Added'),
@@ -75,7 +84,6 @@ class _StudentScreenState extends State<StudentScreen> {
           duration: Duration(seconds: 2),
         ));
       }
-
       _clearSelection();
       await _loadTasks();
     } catch (e) {
@@ -88,19 +96,14 @@ class _StudentScreenState extends State<StudentScreen> {
   Future<void> _updateTask() async {
     if (_selectedTask == null) return;
     if (!_formKey.currentState!.validate()) return;
-
     FocusScope.of(context).unfocus();
-
     final title = _taskController.text.trim();
     final deadline = _dateController.text.trim();
-    
     _selectedTask!.title = title;
     _selectedTask!.deadline = deadline.isEmpty ? null : deadline;
-
     await _dbHelper.updateTask(_selectedTask!);
     _clearSelection();
     await _loadTasks();
-
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('✓ Task Updated'),
@@ -119,7 +122,6 @@ class _StudentScreenState extends State<StudentScreen> {
   Future<void> _deleteTask(int id) async {
     await _dbHelper.deleteTask(id);
     await _loadTasks();
-
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('✓ Task Deleted'),
@@ -152,13 +154,17 @@ class _StudentScreenState extends State<StudentScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Student Management Task'),
+        leading: const Icon(
+          Icons.school,
+          size: 40,
+          color: Colors.white,
+        ),
+        title: const Text('Student Task Manager'),
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: Colors.white,
-        centerTitle: true,
+        centerTitle: false,
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
@@ -172,16 +178,40 @@ class _StudentScreenState extends State<StudentScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              theme.colorScheme.primary.withOpacity(0.05),
-              Colors.white,
-            ],
+            colors: [theme.colorScheme.primary.withOpacity(0.05), Colors.white],
           ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
+              // Quote Section (REST API)
+              Card(
+                color: theme.colorScheme.secondaryContainer,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      const Text("Daily Motivation", style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      Text(
+                        _motivationalQuote,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontStyle: FontStyle.italic),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: _fetchQuote,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text("New Quote"),
+                      )
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Task Input Form
               Card(
                 elevation: 4,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -260,21 +290,11 @@ class _StudentScreenState extends State<StudentScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Icon(Icons.list, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    'My Tasks (${_tasks.length})',
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              // Task List
               Expanded(
                 child: _tasks.isEmpty
-                    ? Center(child: Text('No tasks yet. Add one above!', style: TextStyle(color: Colors.grey[600])))
+                    ? Center(child: Text('No tasks yet.', style: TextStyle(color: Colors.grey[600])))
                     : ListView.builder(
                         itemCount: _tasks.length,
                         itemBuilder: (context, index) {
